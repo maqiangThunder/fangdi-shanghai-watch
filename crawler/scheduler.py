@@ -37,39 +37,52 @@ def setup_log():
 log = None
 
 
-def run_market():
-    """抓三块市场数据。"""
-    log.info("=== 市场数据抓取开始 ===")
-    try:
-        raw = fetch_all()
-        if "getIndexMessage.action" not in raw:
-            log.error("未拿到 getIndexMessage，跳过")
-            return
-        snap, districts, projects = normalize(raw)
-        if snap["stats"]["firsthand_sets"] <= 0:
-            log.error("一手房套数为0，疑似异常，跳过")
-            return
-        ensure_indexes()
-        hour = save(snap, districts, projects)
-        log.info("市场数据完成 %s | 一手房=%s 签约=%s",
-                 hour, snap["stats"]["firsthand_sets"], snap["stats"]["today_sign_sets"])
-    except Exception as e:
-        log.exception("市场数据抓取异常: %s", e)
+def run_market(retries=2):
+    """抓三块市场数据。失败自动重试（代理抖动/瑞数临时拦截兜底）。"""
+    for attempt in range(retries + 1):
+        log.info("=== 市场数据抓取开始 (第%d次) ===", attempt + 1)
+        try:
+            raw = fetch_all()
+            if "getIndexMessage.action" not in raw:
+                raise RuntimeError("未拿到 getIndexMessage")
+            snap, districts, projects = normalize(raw)
+            if snap["stats"]["firsthand_sets"] <= 0:
+                raise RuntimeError("一手房套数为0，疑似异常")
+            ensure_indexes()
+            hour = save(snap, districts, projects)
+            log.info("市场数据完成 %s | 一手房=%s 签约=%s",
+                     hour, snap["stats"]["firsthand_sets"], snap["stats"]["today_sign_sets"])
+            return  # 成功即退出
+        except Exception as e:
+            log.warning("市场数据抓取失败(第%d次): %s", attempt + 1, str(e)[:150])
+            if attempt < retries:
+                time.sleep(90)  # 等90秒换代理重试（青果新session会换IP）
+    log.error("市场数据抓取失败，已重试%d次仍失败（本次跳过，下小时再试）", retries)
 
 
 def run_community():
-    """抓所有关注小区的挂牌。"""
+    """抓所有关注小区的挂牌。失败重试1次（代理抖动兜底）。"""
     log.info("=== 小区挂牌抓取开始 ===")
     for district, region, name in config.COMMUNITIES:
-        try:
-            rows, meta = fetch_community(district, region, name)
-            n = save_listings(rows, name)
-            save_community_stat(meta, name)
-            log.info("小区[%s] 完成: 列表%s条 入库%s条 均价%s万 (官网共%s条/%s页)",
-                     name, len(rows), n, meta.get("avg_price_wan"),
-                     meta.get("record_count"), meta.get("page_count"))
-        except Exception as e:
-            log.exception("小区[%s] 抓取异常: %s", name, e)
+        ok = False
+        for attempt in range(2):
+            try:
+                rows, meta = fetch_community(district, region, name)
+                if not rows:
+                    raise RuntimeError("未拿到挂牌列表")
+                n = save_listings(rows, name)
+                save_community_stat(meta, name)
+                log.info("小区[%s] 完成: 列表%s条 入库%s条 均价%s元/㎡ (有效%s条)",
+                         name, len(rows), n, meta.get("avg_month"),
+                         meta.get("priced_count"))
+                ok = True
+                break
+            except Exception as e:
+                log.warning("小区[%s] 抓取失败(第%d次): %s", name, attempt + 1, str(e)[:150])
+                if attempt == 0:
+                    time.sleep(90)  # 换代理重试
+        if not ok:
+            log.error("小区[%s] 抓取失败(已重试1次)，本次跳过", name)
         time.sleep(5)  # 小区之间间隔，降低风控
 
 
