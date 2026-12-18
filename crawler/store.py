@@ -39,13 +39,17 @@ def save(snap, districts, projects):
 
     ts = snap["captured_at"]
     if districts:
+        docs = []
         for d in districts:
-            d = dict(d)
-            d["captured_at"] = ts
-        db[config.COL_DISTRICT].insert_many(districts)
+            row = dict(d)
+            row["captured_at"] = ts
+            docs.append(row)
+        db[config.COL_DISTRICT].insert_many(docs)
     if projects:
+        docs = []
         for p in projects:
-            p = dict(p)
-            p["captured_at"] = ts
-        db[config.COL_PROJECT].insert_many(projects)
+            row = dict(p)
+            row["captured_at"] = ts
+            docs.append(row)
+        db[config.COL_PROJECT].insert_many(docs)
     return snap["capture_hour"]

@@ -60,25 +60,26 @@ def api_history():
     return jsonify(out)
 
 
+def _latest_batch(collection, sort_key):
+    """取最近一次抓取的批次：先找最新 captured_at，再按精确时间取该批全部记录。"""
+    last = _db[collection].find_one(sort=[("captured_at", DESCENDING)])
+    if not last or "captured_at" not in last:
+        return []
+    ts = last["captured_at"]
+    return list(_db[collection].find(
+        {"captured_at": ts}, sort=[(sort_key, -1)]
+    ))
+
+
 @app.route("/api/districts")
 def api_districts():
     """最近一次抓取的区级可售住宅。"""
-    latest = _db[COL_SNAP].find_one(sort=[("captured_at", DESCENDING)])
-    if not latest:
-        return jsonify([])
-    ts = latest["captured_at"] if isinstance(latest["captured_at"], datetime) else datetime.now()
-    docs = list(_db[COL_DIST].find({"captured_at": ts}, sort=[("firsthand_sets", -1)]))
-    return jsonify([_clean(d) for d in docs])
+    return jsonify([_clean(d) for d in _latest_batch(COL_DIST, "firsthand_sets")])
 
 
 @app.route("/api/projects")
 def api_projects():
-    latest = _db[COL_SNAP].find_one(sort=[("captured_at", DESCENDING)])
-    if not latest:
-        return jsonify([])
-    ts = latest["captured_at"] if isinstance(latest["captured_at"], datetime) else datetime.now()
-    docs = list(_db[COL_PROJ].find({"captured_at": ts}, sort=[("leaving_sets", -1)]))
-    return jsonify([_clean(d) for d in docs])
+    return jsonify([_clean(d) for d in _latest_batch(COL_PROJ, "leaving_sets")])
 
 
 @app.route("/api/status")
