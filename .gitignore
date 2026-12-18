@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.log
+.scratch/
+log/
+.DS_Store
+.venv/
+venv/

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上海楼市数据观察 · 网上房地产</title>
+<script src="/static/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1520; --panel:#182231; --panel2:#1e2b3c; --line:#2b3a4d;
+    --txt:#e8eef6; --sub:#93a4b8; --accent:#3d8bff; --up:#ff4d4f; --down:#22c55e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px}
+  .wrap{max-width:1280px;margin:0 auto;padding:24px 20px 60px}
+  header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:22px}
+  h1{font-size:24px;margin:0;font-weight:700;letter-spacing:.5px}
+  h1 span{color:var(--accent)}
+  .meta{color:var(--sub);font-size:13px}
+  .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--down);margin-right:6px}
+  .grid{display:grid;gap:16px}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:900px){.g3,.g2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .card h3{margin:0 0 16px;font-size:14px;color:var(--sub);font-weight:600;
+    display:flex;align-items:center;justify-content:space-between}
+  .big{font-size:34px;font-weight:700;line-height:1.1}
+  .unit{font-size:14px;color:var(--sub);font-weight:400;margin-left:4px}
+  .kv{display:flex;align-items:baseline;justify-content:space-between;padding:9px 0;border-bottom:1px dashed var(--line)}
+  .kv:last-child{border-bottom:0}
+  .kv .k{color:var(--sub)}
+  .kv .v{font-size:17px;font-weight:600}
+  .section-title{font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:1px;
+    margin:28px 0 12px;border-left:3px solid var(--accent);padding-left:9px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--sub);font-weight:600;font-size:12px}
+  tbody tr:hover{background:var(--panel2)}
+  .chartbox{height:300px;position:relative}
+  .tag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:20px;padding:2px 9px}
+  .empty{color:var(--sub);text-align:center;padding:40px 0}
+  .loading{color:var(--sub);text-align:center;padding:60px 0;font-size:15px}
+  footer{margin-top:36px;text-align:center;color:#5f7085;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>上海楼市<span>数据观察</span></h1>
+    <div class="meta"><span class="live"></span>数据源：网上房地产 fangdi.com.cn · 每小时自动更新 · <span id="lastTime">--</span></div>
+  </header>
+
+  <div id="app">
+    <div class="loading">正在加载数据…</div>
+  </div>
+
+  <footer>数据仅供观察参考，以官方网站发布为准 · 自动抓取系统</footer>
+</div>
+
+<script>
+const API = '';
+const fmt = n => (n==null? '--' : Number(n).toLocaleString('zh-CN'));
+const wan = n => (n==null? '--' : (Number(n)/10000).toFixed(2));
+
+async function get(p){ const r = await fetch(API+p); return r.ok ? r.json() : null; }
+
+async function init(){
+  const [latest, history, districts, projects, status] = await Promise.all([
+    get('/api/latest'), get('/api/history'), get('/api/districts'),
+    get('/api/projects'), get('/api/status')
+  ]);
+  if(!latest){ document.getElementById('app').innerHTML='<div class="empty">暂无数据，等待首次抓取完成</div>'; return; }
+  document.getElementById('lastTime').textContent = status.last_capture || '--';
+  const s = latest.stats||{}, y = latest.yesterday||{};
+
+  document.getElementById('app').innerHTML = `
+    <div class="grid g3">
+      <div class="card">
+        <h3>可售住宅 · 一手房 <span class="tag">全市</span></h3>
+        <div class="big">${fmt(s.firsthand_sets)}<span class="unit">套</span></div>
+        <div class="kv"><span class="k">可售面积</span><span class="v">${wan(s.firsthand_area)}<span class="unit">万㎡</span></span></div>
+      </div>
+      <div class="card">
+        <h3>一手房普通住宅 <span class="tag">全市</span></h3>
+        <div class="big">${fmt(s.ordinary_sets)}<span class="unit">套</span></div>
+        <div class="kv"><span class="k">可售面积</span><span class="v">${wan(s.ordinary_area)}<span class="unit">万㎡</span></span></div>
+      </div>
+      <div class="card">
+        <h3>二手房住宅挂牌 <span class="tag">全市</span></h3>
+        <div class="big">${fmt(s.secondhand_listings)}<span class="unit">笔</span></div>
+        <div class="kv"><span class="k">挂牌面积</span><span class="v">${wan(s.secondhand_area)}<span class="unit">万㎡</span></span></div>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <h3>今日签约 <span class="tag">一手房</span></h3>
+        <div class="kv"><span class="k">签约套数</span><span class="v" style="color:var(--accent)">${fmt(s.today_sign_sets)} 套</span></div>
+        <div class="kv"><span class="k">签约面积</span><span class="v" style="color:var(--accent)">${fmt(s.today_sign_area)} ㎡</span></div>
+      </div>
+      <div class="card">
+        <h3>昨日二手房成交 <span class="tag">交易统计</span></h3>
+        <div class="kv"><span class="k">成交套数</span><span class="v" style="color:var(--up)">${fmt(y.yesterday_secondhand_sets)} 套</span></div>
+        <div class="kv"><span class="k">成交面积</span><span class="v" style="color:var(--up)">${fmt(y.yesterday_secondhand_area)} ㎡</span></div>
+      </div>
+    </div>
+
+    <div class="section-title">趋势 · 可售住宅套数（按日）</div>
+    <div class="card"><div class="chartbox"><canvas id="chart1"></canvas></div></div>
+
+    <div class="section-title">各区可售住宅（最近一次快照）</div>
+    <div class="card" style="overflow-x:auto">
+      <table id="distTable">
+        <thead><tr><th>区域</th><th>一手房(套)</th><th>一手房(万㎡)</th><th>普通住宅(套)</th><th>二手房挂牌(笔)</th><th>挂牌面积(万㎡)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="section-title">热门可售楼盘 TOP 10</div>
+    <div class="card" style="overflow-x:auto">
+      <table id="projTable">
+        <thead><tr><th>项目名称</th><th>区域</th><th>项目地址</th><th>可售套数</th><th>可售面积(㎡)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  `;
+
+  // 区级表格
+  const dtb = document.querySelector('#distTable tbody');
+  (districts||[]).forEach(d=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${d.zonename||''}</td><td>${fmt(d.firsthand_sets)}</td><td>${wan(d.firsthand_area)}</td>
+      <td>${fmt(d.ordinary_sets)}</td><td>${fmt(d.secondhand_listings)}</td><td>${wan(d.secondhand_area)}</td>`;
+    dtb.appendChild(tr);
+  });
+  if(!(districts||[]).length) dtb.innerHTML='<tr><td colspan="6" class="empty">暂无区级数据</td></tr>';
+
+  // 楼盘表格
+  const ptb = document.querySelector('#projTable tbody');
+  (projects||[]).slice(0,10).forEach(p=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${p.projectname||''}</td><td>${p.zonename||''}</td><td>${p.projectadr||''}</td>
+      <td>${fmt(p.leaving_sets)}</td><td>${fmt(p.leaving_area)}</td>`;
+    ptb.appendChild(tr);
+  });
+  if(!(projects||[]).length) ptb.innerHTML='<tr><td colspan="5" class="empty">暂无楼盘数据</td></tr>';
+
+  // 趋势图
+  if(typeof Chart !== 'undefined' && (history||[]).length){
+    const labels=history.map(h=>h.date);
+    new Chart(document.getElementById('chart1'),{
+      type:'line',
+      data:{labels, datasets:[
+        {label:'一手房可售(套)',data:history.map(h=>h.stats?.firsthand_sets),borderColor:'#3d8bff',backgroundColor:'rgba(61,139,255,.1)',fill:true,tension:.3,pointRadius:2},
+        {label:'普通住宅可售(套)',data:history.map(h=>h.stats?.ordinary_sets),borderColor:'#a78bfa',tension:.3,pointRadius:2},
+        {label:'二手房挂牌(笔)',data:history.map(h=>h.stats?.secondhand_listings),borderColor:'#f59e0b',tension:.3,pointRadius:2}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+        plugins:{legend:{labels:{color:'#93a4b8'}}},
+        scales:{
+          x:{ticks:{color:'#93a4b8'},grid:{color:'#2b3a4d'}},
+          y:{ticks:{color:'#93a4b8'},grid:{color:'#2b3a4d'}}
+        }}
+    });
+  } else {
+    document.getElementById('chart1').parentElement.innerHTML='<div class="empty">历史数据积累中（每天一条，需运行数天后显示趋势）</div>';
+  }
+}
+
+init().catch(e=>{document.getElementById('app').innerHTML='<div class="empty">加载失败：'+e+'</div>'});
+</script>
+</body>
+</html>
