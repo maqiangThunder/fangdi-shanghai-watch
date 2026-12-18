@@ -76,21 +76,24 @@ def run_community():
 def main():
     global log
     log = setup_log()
-    log.info("抓取服务启动 (proxy=%s)", config.PROXY_URL or "直连")
-    market_hour = -1
-    community_day = ""
+    log.info("抓取服务启动 (proxy模式=%s)", config.PROXY_MODE)
+    log.info("频率: 市场数据每小时整点; 小区挂牌每天22:00")
+    last_market_hour = ""
+    last_community_day = ""
     # 启动时先跑一次市场数据（有数据好看）
     run_market()
+    last_market_hour = datetime.now().strftime("%Y-%m-%d %H")
 
     while True:
         now = datetime.now()
-        # 每小时整点抓市场数据
-        if now.minute == 0 and now.hour != market_hour:
-            market_hour = now.hour
+        cur_hour = now.strftime("%Y-%m-%d %H")
+        # 市场数据：进入新的一小时就抓（不苛求整点分秒，避免漏抓）
+        if cur_hour != last_market_hour:
+            last_market_hour = cur_hour
             run_market()
-        # 每天 22:00 抓小区挂牌
-        if now.hour == 22 and now.minute == 0 and now.date().isoformat() != community_day:
-            community_day = now.date().isoformat()
+        # 小区挂牌：每天 22:00 后抓一次
+        if now.hour >= 22 and now.date().isoformat() != last_community_day:
+            last_community_day = now.date().isoformat()
             run_community()
         time.sleep(30)
 

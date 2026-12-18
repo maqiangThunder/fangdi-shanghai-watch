@@ -9,7 +9,7 @@ WorkingDirectory=/opt/ai02/fangdi-watch
 Environment=FANGDI_MONGO_URI=mongodb://127.0.0.1:27017
 Environment=FANGDI_MONGO_DB=fangdi_watch
 Environment=FANGDI_CHROME_PATH=/opt/ai02/chrome/chrome-linux64/chrome
-Environment=FANGDI_PROXY=http://116.62.142.232:10086
+Environment=FANGDI_PROXY_MODE=qg
 ExecStart=/opt/ai02/venv/bin/python -m crawler.scheduler
 Restart=on-failure
 RestartSec=10

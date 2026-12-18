@@ -255,38 +255,26 @@ def fetch_community(district, region, block_name, max_pages=30, with_price=True)
         row["community"] = block_name
         row["district_code"] = district
 
-    def _avg_of(items):
-        vals = [r["unit_price"] for r in items if r.get("unit_price")]
-        return round(sum(vals) / len(vals), 0) if vals else None
-
-    # 三个维度均价（元/㎡），按核验时间过滤
-    today = datetime.now().date()
-    cutoff_month = today - timedelta(days=30)
-    cutoff_week = today - timedelta(days=7)
-
-    def _in_range(r, cutoff):
-        ds = r.get("inspect_date")
-        if not ds:
-            return False
-        try:
-            d = datetime.strptime(str(ds)[:10], "%Y-%m-%d").date()
-            return cutoff <= d <= today
-        except ValueError:
-            return False
-
+    # 稳健均价：去重 + MAD剔除乱挂 + 均值/中位数（见 crawler/pricing.py）
+    from . import pricing
     priced_rows = [r for r in all_rows if r.get("price_wan")]
-    month_rows = [r for r in priced_rows if _in_range(r, cutoff_month)]
-    week_rows = [r for r in priced_rows if _in_range(r, cutoff_week)]
+    s_all = pricing.robust_stats(pricing.by_period(priced_rows, None))
+    s_month = pricing.robust_stats(pricing.by_period(priced_rows, 30))
+    s_week = pricing.robust_stats(pricing.by_period(priced_rows, 7))
 
-    meta["avg_price_per_sqm"] = _avg_of(priced_rows)      # 全部（兼容旧字段）
-    meta["avg_all"] = _avg_of(priced_rows)
-    meta["avg_month"] = _avg_of(month_rows)               # 最近一个月核验
-    meta["avg_week"] = _avg_of(week_rows)                 # 最近一周核验
-    meta["count_all"] = len(priced_rows)
-    meta["count_month"] = len(month_rows)
-    meta["count_week"] = len(week_rows)
+    meta["avg_all"] = s_all["avg"]
+    meta["avg_month"] = s_month["avg"]
+    meta["avg_week"] = s_week["avg"]
+    meta["median_all"] = s_all["median"]
+    meta["count_all"] = s_all["count"]
+    meta["count_month"] = s_month["count"]
+    meta["count_week"] = s_week["count"]
+    meta["removed_all"] = s_all["removed"]      # 剔除乱挂数
+    meta["dedup_all"] = s_all["dedup"]          # 去重数
+    meta["avg_price_per_sqm"] = s_all["avg"]    # 兼容旧字段
     meta["avg_price_wan"] = round(sum(prices) / len(prices), 2) if prices else None
     meta["priced_count"] = len(prices)
-    log.info("小区 %s 均价 全部=%s 月=%s 周=%s 元/㎡ (有效%d条)",
-             block_name, meta["avg_all"], meta["avg_month"], meta["avg_week"], len(prices))
+    log.info("小区 %s 稳健均价 全部=%s 月=%s 周=%s 元/㎡ (剔除乱挂%s/去重%s)",
+             block_name, meta["avg_all"], meta["avg_month"], meta["avg_week"],
+             meta["removed_all"], meta["dedup_all"])
     return all_rows, meta

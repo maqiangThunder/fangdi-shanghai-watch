@@ -224,6 +224,8 @@ def api_community_trend():
             "avg_week": d.get("avg_week"),
             "count_all": d.get("count_all", 0), "count_month": d.get("count_month", 0),
             "count_week": d.get("count_week", 0),
+            "median_all": d.get("median_all"),
+            "removed_all": d.get("removed_all", 0), "dedup_all": d.get("dedup_all", 0),
             "avg_price_per_sqm": d.get("avg_price_per_sqm"),
             "priced_count": d.get("priced_count", 0),
         } for d in docs])

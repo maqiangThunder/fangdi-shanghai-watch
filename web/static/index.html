@@ -80,9 +80,10 @@
       <div>快照 <span id="lastTime">--</span> · <a class="logout" href="/logout">退出</a></div>
     </div>
   </header>
-  <div class="tabs">
+  <div class="tabs" style="align-items:center">
     <div class="tab active" data-tab="overview">市场概览</div>
     <div class="tab" data-tab="community">小区挂牌</div>
+    <button id="refreshBtn" title="刷新当前页数据" style="margin-left:auto;margin-bottom:4px;border:1px solid var(--line);background:#fff;color:var(--accent);border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer">↻ 刷新</button>
   </div>
   <div id="app"><div class="loading">正在加载数据…</div></div>
   <footer>数据仅供观察参考，以官方网站发布为准 · 自动抓取系统</footer>
@@ -280,11 +281,23 @@ async function initOverview(){
   }
 }
 
+function currentTab(){
+  const t=document.querySelector('.tab.active');
+  return t?t.dataset.tab:'overview';
+}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
   t.classList.add('active');
   if(t.dataset.tab==='overview') initOverview(); else initCommunity();
 });
+// 刷新按钮：重新加载当前 tab（带旋转反馈）
+document.getElementById('refreshBtn').onclick=function(){
+  const btn=this, old=btn.innerHTML;
+  btn.innerHTML='↻ 刷新中…'; btn.disabled=true;
+  const done=()=>{btn.innerHTML=old; btn.disabled=false;};
+  const p=currentTab()==='overview'?initOverview():initCommunity();
+  Promise.resolve(p).then(done).catch(done);
+};
 initOverview().catch(e=>{document.getElementById('app').innerHTML='<div class="empty">加载失败：'+e+'</div>';});
 </script>
 </body>
