@@ -227,6 +227,24 @@ def fetch_community(district, region, block_name, max_pages=30, with_price=True)
                 except Exception as ex:
                     log.warning("详情批次 %d 失败: %s", i // batch_size, str(ex)[:100])
                 time.sleep(1)  # 批间缓冲，降低风控
+
+            # 多轮补抓：对失败(无price)的房源再抓3轮，慢节奏，尽量抓全
+            for extra in range(3):
+                failed = [did for did in ids
+                          if not (details.get(did) and details[did].get("price") is not None)]
+                if not failed:
+                    break
+                log.info("  第%d轮补抓: 还缺 %d 条", extra + 1, len(failed))
+                for did in failed:
+                    try:
+                        d = page.evaluate(JS_FETCH_DETAILS, [did]).get(did)
+                        if d and d.get("price") is not None:
+                            details[did] = d
+                    except Exception:
+                        pass
+                    time.sleep(0.4)
+                time.sleep(2)
+
             for row in all_rows:
                 d = details.get(row.get("detail_id"))
                 if d and d.get("price") is not None:
