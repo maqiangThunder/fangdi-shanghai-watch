@@ -25,6 +25,7 @@ COL_SNAP = "snapshots"
 COL_DIST = "districts"
 COL_PROJ = "projects"
 COL_LISTING = "listings"
+COL_COMMUNITY_STAT = "community_stats"
 
 
 # ---------- 登录认证 ----------
@@ -110,21 +111,30 @@ def api_latest():
 @app.route("/api/history")
 @login_required
 def api_history():
+    """成交趋势数据。granularity=day(按天,每日最后一条) / hour(按小时,每条快照)。"""
     days = min(int(request.args.get("days", 30)), 365)
+    gran = request.args.get("granularity", "day")
     since = datetime.now() - timedelta(days=days)
     docs = list(_db[COL_SNAP].find(
         {"captured_at": {"$gte": since}}, sort=[("captured_at", 1)]))
+
+    def pack(d):
+        s = _clean(d)
+        return {
+            "date": d.get("capture_date"),
+            "captured_at": s.get("captured_at"),
+            "stats": s.get("stats", {}),
+            "yesterday": s.get("yesterday", {}),
+        }
+
+    if gran == "hour":
+        return jsonify([pack(d) for d in docs])
+
+    # 按天：每天取最后一条
     by_day = {}
     for d in docs:
         by_day[d["capture_date"]] = d
-    out = []
-    for date in sorted(by_day):
-        s = _clean(by_day[date])
-        out.append({
-            "date": date, "captured_at": s.get("captured_at"),
-            "stats": s.get("stats", {}), "yesterday": s.get("yesterday", {}),
-        })
-    return jsonify(out)
+    return jsonify([pack(by_day[k]) for k in sorted(by_day)])
 
 
 def _latest_batch(collection, sort_key):
@@ -151,17 +161,31 @@ def api_projects():
 @app.route("/api/listings")
 @login_required
 def api_listings():
-    """小区挂牌：默认返回最新一次抓取的全部房源；支持 community 过滤。"""
+    """小区挂牌：默认最新一次；支持 community + date(YYYY-MM-DD) 过滤。"""
     community = request.args.get("community", "")
-    last = _db[COL_LISTING].find_one(sort=[("captured_at", DESCENDING)])
-    if not last:
-        return jsonify([])
-    ts = last["captured_at"]
-    q = {"captured_at": ts}
+    date = request.args.get("date", "")
+    q = {}
     if community:
         q["community"] = community
-    docs = list(_db[COL_LISTING].find(q, sort=[("price_wan", 1)]))
+    if date:
+        q["capture_day"] = date
+    else:
+        last = _db[COL_LISTING].find_one(sort=[("captured_at", DESCENDING)])
+        if not last:
+            return jsonify([])
+        q["captured_at"] = last["captured_at"]
+    docs = list(_db[COL_LISTING].find(q, sort=[("price_wan", -1)]))
     return jsonify([_clean(d) for d in docs])
+
+
+@app.route("/api/listing-dates")
+@login_required
+def api_listing_dates():
+    """某小区有哪些抓取日期（供日期下拉）。"""
+    community = request.args.get("community", "")
+    q = {"community": community} if community else {}
+    days = _db[COL_LISTING].distinct("capture_day", q)
+    return jsonify(sorted([d for d in days if d], reverse=True))
 
 
 @app.route("/api/communities")
@@ -181,6 +205,30 @@ def api_communities():
     for r in _db[COL_LISTING].aggregate(pipeline):
         d = _clean(r)
         out.append(d)
+    return jsonify(out)
+
+
+@app.route("/api/community-trend")
+@login_required
+def api_community_trend():
+    """小区挂牌均价历史（趋势图）。支持 ?community= 过滤，默认全部按小区分组。"""
+    community = request.args.get("community", "")
+    q = {}
+    if community:
+        q["community"] = community
+    docs = list(_db[COL_COMMUNITY_STAT].find(q, sort=[("capture_day", 1)]))
+    if community:
+        return jsonify([{
+            "day": d["capture_day"],
+            "avg_price_wan": d.get("avg_price_wan"),
+            "priced_count": d.get("priced_count", 0),
+        } for d in docs])
+    # 全部：按小区分组
+    out = {}
+    for d in docs:
+        out.setdefault(d["community"], []).append({
+            "day": d["capture_day"], "avg_price_wan": d.get("avg_price_wan"),
+        })
     return jsonify(out)
 
 

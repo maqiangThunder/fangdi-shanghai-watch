@@ -6,16 +6,21 @@
 
 ## 数据来源与反爬
 
-网站有**瑞数动态反爬**（首页返回 412 + 动态 JS 质询），普通 requests 拿不到数据，必须用 Playwright 无头浏览器执行 JS 后拦截接口。接口 URL 带一次性 token，无法直接复用。二手房查询还额外有**图形验证码**，用 `ddddocr` 本地识别（校验失败自动刷新重试）。
+网站有**瑞数动态反爬**（首页返回 412 + 动态 JS 质询），普通 requests 拿不到数据。**破解方法**：瑞数 hook 了 `fetch`/`XMLHttpRequest`，页面内 JS 发请求会自动带上 token。所以只需打开**一个页面**过瑞数，之后在页面上下文里用 `page.evaluate(() => fetch(...))` 直接调接口即可——这就是"接口直调"，147 条详情从 15 分钟降到 30 秒。二手房查询额外有**图形验证码**，用 `ddddocr` 本地 OCR（校验失败自动刷新重试）。
+
+> ⚠️ 风控：短时间频繁请求会触发瑞数临时封禁（页面返回 400）。抓取已内置批间限速（每批20个、批间1s、单条150ms+失败重试）。若被封，等几十分钟自动恢复。
 
 | 数据块 | 接口 | 频率 |
 |---|---|---|
 | 可售住宅(全市+各区) + 今日签约 | `getIndexMessage.action` | 每小时 |
-| 昨日二手房成交 | `getHouseReview.action`（交易统计页） | 每小时 |
-| 各区今日成交 | `getHosueBargain.action` | 每小时 |
+| 昨日二手房成交（658套口径） | `getSHYesterdaySell.action`（二手房页） | 每小时 |
+| 各区今日一手房成交 | `getHosueBargain.action` | 每小时 |
 | 小区挂牌列表 | `selectOldHouse.action`（需验证码） | 每天 22:00 |
+| 房源挂牌价 | `selectNewOldHouse.action`（详情页） | 每天 22:00 |
 
-挂牌列表字段：房屋坐落 / 房型 / 朝向 / 总楼层 / 面积(㎡)。挂牌价与经纪机构在详情页，因瑞数对连续导航敏感、稳定性差，暂未纳入（保持列表数据可靠）。
+> 昨日成交必须用 `getSHYesterdaySell`（sellcount/sellsumarea），`getHouseReview` 是另一口径（曾误用导致 1651 的错误）。
+
+挂牌列表字段：房屋坐落 / 房型 / 朝向 / 总楼层 / 面积(㎡) + **挂牌价(万元)/单价/经纪机构**。价格链路：`selectOldHouseInfo(salebrandid)`→`oldhouseid`→`selectNewOldHouse(oldhouseid)`→price，均在页面内 fetch 直调。算出小区**平均挂牌价**存入 `community_stats`，前端画均价趋势图。明细支持按日期查询（`/api/listings?community=&date=`），前端日期下拉可选任意一天。
 
 ## 架构（两个独立 systemd 服务）
 

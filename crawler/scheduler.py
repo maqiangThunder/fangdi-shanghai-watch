@@ -14,7 +14,7 @@ from datetime import datetime
 from . import config
 from .fetch import fetch_all
 from .parse import normalize
-from .store import save, save_listings, ensure_indexes
+from .store import save, save_listings, save_community_stat, ensure_indexes
 from .community import fetch_community
 
 
@@ -64,8 +64,10 @@ def run_community():
         try:
             rows, meta = fetch_community(district, region, name)
             n = save_listings(rows, name)
-            log.info("小区[%s] 完成: 列表%s条 入库%s条 (官网共%s条/%s页)",
-                     name, len(rows), n, meta.get("record_count"), meta.get("page_count"))
+            save_community_stat(meta, name)
+            log.info("小区[%s] 完成: 列表%s条 入库%s条 均价%s万 (官网共%s条/%s页)",
+                     name, len(rows), n, meta.get("avg_price_wan"),
+                     meta.get("record_count"), meta.get("page_count"))
         except Exception as e:
             log.exception("小区[%s] 抓取异常: %s", name, e)
         time.sleep(5)  # 小区之间间隔，降低风控

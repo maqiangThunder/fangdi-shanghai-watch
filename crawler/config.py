@@ -17,6 +17,7 @@ COL_SNAPSHOT = "snapshots"      # 每次抓取的完整快照
 COL_DISTRICT = "districts"      # 区级可售住宅（历史）
 COL_PROJECT = "projects"        # 可售楼盘明细（历史）
 COL_LISTING = "listings"        # 小区挂牌(每天一次, 按小区+挂牌编号去重)
+COL_COMMUNITY_STAT = "community_stats"  # 小区每日均价(趋势图)
 
 # 关注的小区: (区域编码, 板块编码, 小区名关键词)
 # 浦东新区=5391be55e75e5506, 张江板块=e37369a0789568c2 (来自HAR)

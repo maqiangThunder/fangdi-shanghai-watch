@@ -45,15 +45,20 @@ def fetch_all(proxy=None):
         )
         page = ctx.new_page()
 
-        # --- 首页：可售住宅 + 今日签约 ---
+        # --- 首页：可售住宅 + 今日签约 + 各区一手房成交 ---
         _capture(page, "getIndexMessage.action", result)
         _capture(page, "getHosueBargain.action", result)
-        _capture(page, "getHosueBargain.action".replace("Hosue", "House"), result)  # 容错拼写
         page.goto(config.SITE_HOME, wait_until="networkidle", timeout=60000)
         page.wait_for_timeout(2500)
 
-        # --- 交易统计页：昨日二手房成交 ---
+        # --- 二手房页：昨日全市二手房成交(658套/53874㎡) ---
+        _capture(page, "getSHYesterdaySell.action", result)
+        page.goto(config.SITE_OLDHOUSE, wait_until="networkidle", timeout=60000)
+        page.wait_for_timeout(2000)
+
+        # --- 交易统计页：一手房成交统计(趋势用) ---
         _capture(page, "getHouseReview.action", result)
+        _capture(page, "getFirstTransactionStat.action", result)
         page.goto(config.SITE_TRADE, wait_until="networkidle", timeout=60000)
         page.wait_for_timeout(2500)
 
