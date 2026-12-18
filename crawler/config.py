@@ -5,6 +5,7 @@ import os
 # 目标站
 SITE_HOME = "https://www.fangdi.com.cn/index.html"
 SITE_TRADE = "https://www.fangdi.com.cn/trade/trade.html"
+SITE_OLDHOUSE = "https://www.fangdi.com.cn/old_house/old_house.html"
 
 # 公司代理（ngbxud2 squid，白名单出口）；留空则直连
 PROXY_URL = os.environ.get("FANGDI_PROXY", "http://116.62.142.232:10086").strip()
@@ -15,6 +16,13 @@ MONGO_DB = os.environ.get("FANGDI_MONGO_DB", "fangdi_watch")
 COL_SNAPSHOT = "snapshots"      # 每次抓取的完整快照
 COL_DISTRICT = "districts"      # 区级可售住宅（历史）
 COL_PROJECT = "projects"        # 可售楼盘明细（历史）
+COL_LISTING = "listings"        # 小区挂牌(每天一次, 按小区+挂牌编号去重)
+
+# 关注的小区: (区域编码, 板块编码, 小区名关键词)
+# 浦东新区=5391be55e75e5506, 张江板块=e37369a0789568c2 (来自HAR)
+COMMUNITIES = [
+    ("5391be55e75e5506", "e37369a0789568c2", "玉兰香苑"),
+]
 
 # 浏览器
 CHROME_PATH = os.environ.get(

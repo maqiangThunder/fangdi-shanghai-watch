@@ -7,170 +7,194 @@
 <script src="/static/chart.umd.min.js"></script>
 <style>
   :root{
-    --bg:#0f1520; --panel:#182231; --panel2:#1e2b3c; --line:#2b3a4d;
-    --txt:#e8eef6; --sub:#93a4b8; --accent:#3d8bff; --up:#ff4d4f; --down:#22c55e;
+    --bg:#f4f7fb; --panel:#ffffff; --panel2:#f8fafc; --line:#e3eaf3;
+    --txt:#1a2b45; --sub:#6b7f99; --accent:#1e6fd9; --up:#e53935; --down:#16a34a;
+    --shadow:0 2px 12px rgba(30,80,160,.07);
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--txt);
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px}
-  .wrap{max-width:1280px;margin:0 auto;padding:24px 20px 60px}
-  header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:22px}
-  h1{font-size:24px;margin:0;font-weight:700;letter-spacing:.5px}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 20px 60px}
+  header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .brand img{width:44px;height:44px}
+  h1{font-size:21px;margin:0;font-weight:700;color:#17365d}
   h1 span{color:var(--accent)}
-  .meta{color:var(--sub);font-size:13px}
-  .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--down);margin-right:6px}
+  .meta{color:var(--sub);font-size:12.5px;text-align:right;line-height:1.7}
+  .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--down);margin-right:5px}
+  .logout{color:var(--accent);text-decoration:none;margin-left:8px}
+  .tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:20px}
+  .tab{padding:10px 20px;cursor:pointer;color:var(--sub);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-2px}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
   .grid{display:grid;gap:16px}
   .g3{grid-template-columns:repeat(3,1fr)}
   .g2{grid-template-columns:repeat(2,1fr)}
   @media(max-width:900px){.g3,.g2{grid-template-columns:1fr}}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow)}
   .card h3{margin:0 0 16px;font-size:14px;color:var(--sub);font-weight:600;
     display:flex;align-items:center;justify-content:space-between}
-  .big{font-size:34px;font-weight:700;line-height:1.1}
-  .unit{font-size:14px;color:var(--sub);font-weight:400;margin-left:4px}
+  .big{font-size:32px;font-weight:700;line-height:1.1;color:#17365d}
+  .unit{font-size:13px;color:var(--sub);font-weight:400;margin-left:4px}
   .kv{display:flex;align-items:baseline;justify-content:space-between;padding:9px 0;border-bottom:1px dashed var(--line)}
   .kv:last-child{border-bottom:0}
   .kv .k{color:var(--sub)}
-  .kv .v{font-size:17px;font-weight:600}
+  .kv .v{font-size:17px;font-weight:600;color:var(--txt)}
   .section-title{font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:1px;
-    margin:28px 0 12px;border-left:3px solid var(--accent);padding-left:9px}
+    margin:26px 0 12px;border-left:3px solid var(--accent);padding-left:9px}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line)}
   th:first-child,td:first-child{text-align:left}
-  th{color:var(--sub);font-weight:600;font-size:12px}
+  th{color:var(--sub);font-weight:600;font-size:12px;background:var(--panel2)}
   tbody tr:hover{background:var(--panel2)}
   .chartbox{height:300px;position:relative}
-  .tag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:20px;padding:2px 9px}
+  .tag{font-size:11px;color:var(--accent);border:1px solid #cfe0f7;background:#f0f6ff;border-radius:20px;padding:2px 9px}
   .empty{color:var(--sub);text-align:center;padding:40px 0}
   .loading{color:var(--sub);text-align:center;padding:60px 0;font-size:15px}
-  footer{margin-top:36px;text-align:center;color:#5f7085;font-size:12px}
+  .price{color:var(--up);font-weight:700}
+  .agency{font-size:12px;color:var(--sub)}
+  footer{margin-top:36px;text-align:center;color:#9aacbf;font-size:12px}
+  .comm-chip{display:inline-block;padding:5px 14px;margin:0 6px 6px 0;border-radius:18px;
+    border:1px solid var(--line);background:#fff;cursor:pointer;font-size:13px}
+  .comm-chip.active{background:var(--accent);color:#fff;border-color:var(--accent)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>上海楼市<span>数据观察</span></h1>
-    <div class="meta"><span class="live"></span>数据源：网上房地产 fangdi.com.cn · 每小时自动更新 · <span id="lastTime">--</span></div>
+    <div class="brand">
+      <img src="/static/logo.svg" alt="logo">
+      <h1>上海楼市<span>数据观察</span></h1>
+    </div>
+    <div class="meta">
+      <div><span class="live"></span>数据源：网上房地产 fangdi.com.cn · 自动更新</div>
+      <div>快照 <span id="lastTime">--</span> · <a class="logout" href="/logout">退出</a></div>
+    </div>
   </header>
 
-  <div id="app">
-    <div class="loading">正在加载数据…</div>
+  <div class="tabs">
+    <div class="tab active" data-tab="overview">市场概览</div>
+    <div class="tab" data-tab="community">小区挂牌</div>
   </div>
+
+  <div id="app"><div class="loading">正在加载数据…</div></div>
 
   <footer>数据仅供观察参考，以官方网站发布为准 · 自动抓取系统</footer>
 </div>
 
 <script>
-const API = '';
 const fmt = n => (n==null? '--' : Number(n).toLocaleString('zh-CN'));
 const wan = n => (n==null? '--' : (Number(n)/10000).toFixed(2));
+async function get(p){ const r=await fetch(p); if(r.status===401){location.href='/login';return null;} return r.ok?r.json():null; }
 
-async function get(p){ const r = await fetch(API+p); return r.ok ? r.json() : null; }
+let _chart=null;
 
-async function init(){
+async function initOverview(){
   const [latest, history, districts, projects, status] = await Promise.all([
     get('/api/latest'), get('/api/history'), get('/api/districts'),
     get('/api/projects'), get('/api/status')
   ]);
   if(!latest){ document.getElementById('app').innerHTML='<div class="empty">暂无数据，等待首次抓取完成</div>'; return; }
   document.getElementById('lastTime').textContent = status.last_capture || '--';
-  const s = latest.stats||{}, y = latest.yesterday||{};
-
+  const s=latest.stats||{}, y=latest.yesterday||{};
   document.getElementById('app').innerHTML = `
     <div class="grid g3">
-      <div class="card">
-        <h3>可售住宅 · 一手房 <span class="tag">全市</span></h3>
+      <div class="card"><h3>可售住宅 · 一手房 <span class="tag">全市</span></h3>
         <div class="big">${fmt(s.firsthand_sets)}<span class="unit">套</span></div>
-        <div class="kv"><span class="k">可售面积</span><span class="v">${wan(s.firsthand_area)}<span class="unit">万㎡</span></span></div>
-      </div>
-      <div class="card">
-        <h3>一手房普通住宅 <span class="tag">全市</span></h3>
+        <div class="kv"><span class="k">可售面积</span><span class="v">${wan(s.firsthand_area)}<span class="unit">万㎡</span></span></div></div>
+      <div class="card"><h3>一手房普通住宅 <span class="tag">全市</span></h3>
         <div class="big">${fmt(s.ordinary_sets)}<span class="unit">套</span></div>
-        <div class="kv"><span class="k">可售面积</span><span class="v">${wan(s.ordinary_area)}<span class="unit">万㎡</span></span></div>
-      </div>
-      <div class="card">
-        <h3>二手房住宅挂牌 <span class="tag">全市</span></h3>
+        <div class="kv"><span class="k">可售面积</span><span class="v">${wan(s.ordinary_area)}<span class="unit">万㎡</span></span></div></div>
+      <div class="card"><h3>二手房住宅挂牌 <span class="tag">全市</span></h3>
         <div class="big">${fmt(s.secondhand_listings)}<span class="unit">笔</span></div>
-        <div class="kv"><span class="k">挂牌面积</span><span class="v">${wan(s.secondhand_area)}<span class="unit">万㎡</span></span></div>
-      </div>
+        <div class="kv"><span class="k">挂牌面积</span><span class="v">${wan(s.secondhand_area)}<span class="unit">万㎡</span></span></div></div>
     </div>
-
     <div class="grid g2" style="margin-top:16px">
-      <div class="card">
-        <h3>今日签约 <span class="tag">一手房</span></h3>
+      <div class="card"><h3>今日签约 <span class="tag">一手房</span></h3>
         <div class="kv"><span class="k">签约套数</span><span class="v" style="color:var(--accent)">${fmt(s.today_sign_sets)} 套</span></div>
-        <div class="kv"><span class="k">签约面积</span><span class="v" style="color:var(--accent)">${fmt(s.today_sign_area)} ㎡</span></div>
-      </div>
-      <div class="card">
-        <h3>昨日二手房成交 <span class="tag">交易统计</span></h3>
+        <div class="kv"><span class="k">签约面积</span><span class="v" style="color:var(--accent)">${fmt(s.today_sign_area)} ㎡</span></div></div>
+      <div class="card"><h3>昨日二手房成交 <span class="tag">交易统计</span></h3>
         <div class="kv"><span class="k">成交套数</span><span class="v" style="color:var(--up)">${fmt(y.yesterday_secondhand_sets)} 套</span></div>
-        <div class="kv"><span class="k">成交面积</span><span class="v" style="color:var(--up)">${fmt(y.yesterday_secondhand_area)} ㎡</span></div>
-      </div>
+        <div class="kv"><span class="k">成交面积</span><span class="v" style="color:var(--up)">${fmt(y.yesterday_secondhand_area)} ㎡</span></div></div>
     </div>
-
     <div class="section-title">趋势 · 可售住宅套数（按日）</div>
     <div class="card"><div class="chartbox"><canvas id="chart1"></canvas></div></div>
-
     <div class="section-title">各区可售住宅（最近一次快照）</div>
-    <div class="card" style="overflow-x:auto">
-      <table id="distTable">
-        <thead><tr><th>区域</th><th>一手房(套)</th><th>一手房(万㎡)</th><th>普通住宅(套)</th><th>二手房挂牌(笔)</th><th>挂牌面积(万㎡)</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-
+    <div class="card" style="overflow-x:auto"><table id="distTable">
+      <thead><tr><th>区域</th><th>一手房(套)</th><th>一手房(万㎡)</th><th>普通住宅(套)</th><th>二手房挂牌(笔)</th><th>挂牌面积(万㎡)</th></tr></thead><tbody></tbody></table></div>
     <div class="section-title">热门可售楼盘 TOP 10</div>
-    <div class="card" style="overflow-x:auto">
-      <table id="projTable">
-        <thead><tr><th>项目名称</th><th>区域</th><th>项目地址</th><th>可售套数</th><th>可售面积(㎡)</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
+    <div class="card" style="overflow-x:auto"><table id="projTable">
+      <thead><tr><th>项目名称</th><th>区域</th><th>项目地址</th><th>可售套数</th><th>可售面积(㎡)</th></tr></thead><tbody></tbody></table></div>
   `;
-
-  // 区级表格
-  const dtb = document.querySelector('#distTable tbody');
-  (districts||[]).forEach(d=>{
-    const tr=document.createElement('tr');
+  const dtb=document.querySelector('#distTable tbody');
+  (districts||[]).forEach(d=>{const tr=document.createElement('tr');
     tr.innerHTML=`<td>${d.zonename||''}</td><td>${fmt(d.firsthand_sets)}</td><td>${wan(d.firsthand_area)}</td>
       <td>${fmt(d.ordinary_sets)}</td><td>${fmt(d.secondhand_listings)}</td><td>${wan(d.secondhand_area)}</td>`;
-    dtb.appendChild(tr);
-  });
+    dtb.appendChild(tr);});
   if(!(districts||[]).length) dtb.innerHTML='<tr><td colspan="6" class="empty">暂无区级数据</td></tr>';
-
-  // 楼盘表格
-  const ptb = document.querySelector('#projTable tbody');
-  (projects||[]).slice(0,10).forEach(p=>{
-    const tr=document.createElement('tr');
+  const ptb=document.querySelector('#projTable tbody');
+  (projects||[]).slice(0,10).forEach(p=>{const tr=document.createElement('tr');
     tr.innerHTML=`<td>${p.projectname||''}</td><td>${p.zonename||''}</td><td>${p.projectadr||''}</td>
-      <td>${fmt(p.leaving_sets)}</td><td>${fmt(p.leaving_area)}</td>`;
-    ptb.appendChild(tr);
-  });
+      <td>${fmt(p.leaving_sets)}</td><td>${fmt(p.leaving_area)}</td>`;ptb.appendChild(tr);});
   if(!(projects||[]).length) ptb.innerHTML='<tr><td colspan="5" class="empty">暂无楼盘数据</td></tr>';
 
-  // 趋势图
-  if(typeof Chart !== 'undefined' && (history||[]).length){
-    const labels=history.map(h=>h.date);
-    new Chart(document.getElementById('chart1'),{
+  if(typeof Chart!=='undefined' && (history||[]).length){
+    if(_chart){_chart.destroy();_chart=null;}
+    _chart=new Chart(document.getElementById('chart1'),{
       type:'line',
-      data:{labels, datasets:[
-        {label:'一手房可售(套)',data:history.map(h=>h.stats?.firsthand_sets),borderColor:'#3d8bff',backgroundColor:'rgba(61,139,255,.1)',fill:true,tension:.3,pointRadius:2},
-        {label:'普通住宅可售(套)',data:history.map(h=>h.stats?.ordinary_sets),borderColor:'#a78bfa',tension:.3,pointRadius:2},
+      data:{labels:history.map(h=>h.date),datasets:[
+        {label:'一手房可售(套)',data:history.map(h=>h.stats?.firsthand_sets),borderColor:'#1e6fd9',backgroundColor:'rgba(30,111,217,.08)',fill:true,tension:.3,pointRadius:2},
+        {label:'普通住宅可售(套)',data:history.map(h=>h.stats?.ordinary_sets),borderColor:'#8b5cf6',tension:.3,pointRadius:2},
         {label:'二手房挂牌(笔)',data:history.map(h=>h.stats?.secondhand_listings),borderColor:'#f59e0b',tension:.3,pointRadius:2}
       ]},
       options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-        plugins:{legend:{labels:{color:'#93a4b8'}}},
-        scales:{
-          x:{ticks:{color:'#93a4b8'},grid:{color:'#2b3a4d'}},
-          y:{ticks:{color:'#93a4b8'},grid:{color:'#2b3a4d'}}
-        }}
+        plugins:{legend:{labels:{color:'#6b7f99'}}},
+        scales:{x:{ticks:{color:'#6b7f99'},grid:{color:'#e3eaf3'}},
+                y:{ticks:{color:'#6b7f99'},grid:{color:'#e3eaf3'}}}}
     });
   } else {
-    document.getElementById('chart1').parentElement.innerHTML='<div class="empty">历史数据积累中（每天一条，需运行数天后显示趋势）</div>';
+    document.getElementById('chart1').parentElement.innerHTML='<div class="empty">历史数据积累中（每天一条，运行数天后显示趋势）</div>';
   }
 }
 
-init().catch(e=>{document.getElementById('app').innerHTML='<div class="empty">加载失败：'+e+'</div>'});
+async function initCommunity(){
+  const comms=await get('/api/communities')||[];
+  let html='<div class="section-title" style="margin-top:0">已监控小区</div><div>';
+  if(!comms.length) html+='<span class="empty">暂无小区数据，等待每日22点抓取</span>';
+  comms.forEach(c=>html+=`<span class="comm-chip" data-comm="${c.community}">${c.community} · ${c.count}套</span>`);
+  html+='</div><div class="section-title">挂牌明细</div><div class="card" id="commCard"><div class="empty">请选择小区</div></div>';
+  document.getElementById('app').innerHTML=html;
+  document.querySelectorAll('.comm-chip').forEach(chip=>chip.onclick=()=>{
+    document.querySelectorAll('.comm-chip').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    loadListings(chip.dataset.comm);
+  });
+  if(comms.length){document.querySelector('.comm-chip').click();}
+}
+
+async function loadListings(comm){
+  const card=document.getElementById('commCard');
+  card.innerHTML='<div class="loading">加载中…</div>';
+  const rows=await get('/api/listings?community='+encodeURIComponent(comm))||[];
+  if(!rows.length){card.innerHTML='<div class="empty">该小区暂无挂牌数据</div>';return;}
+  let h=`<div style="color:var(--sub);font-size:13px;margin-bottom:12px">共 ${rows.length} 套 · 抓取时间 ${rows[0].captured_at||''}</div>
+  <div style="overflow-x:auto"><table><thead><tr><th>房屋坐落</th><th>房型</th><th>面积(㎡)</th><th>朝向</th><th>楼层</th><th>挂牌价(万)</th><th>核验时间</th><th>经纪机构</th></tr></thead><tbody>`;
+  rows.forEach(r=>{
+    const ag=(r.agencies||[]).map(a=>a.agency).join('、');
+    h+=`<tr><td>${r.location||r.house_number||''}</td><td>${r.house_type||''}</td><td>${r.building_area||r.area||''}</td>
+      <td>${r.orientation||''}</td><td>${r.total_floor||''}</td><td class="price">${fmt(r.price_wan)}</td>
+      <td>${r.inspect_date||''}</td><td class="agency">${ag}</td></tr>`;
+  });
+  h+='</tbody></table></div>';
+  card.innerHTML=h;
+}
+
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  if(t.dataset.tab==='overview') initOverview(); else initCommunity();
+});
+
+initOverview().catch(e=>{document.getElementById('app').innerHTML='<div class="empty">加载失败：'+e+'</div>'});
 </script>
 </body>
 </html>

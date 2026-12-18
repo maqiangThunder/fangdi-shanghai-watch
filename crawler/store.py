@@ -22,6 +22,9 @@ def ensure_indexes():
         [("captured_at", DESCENDING), ("zonename", 1)])
     db[config.COL_PROJECT].create_index(
         [("captured_at", DESCENDING), ("project_id", 1)])
+    db[config.COL_LISTING].create_index([("captured_at", DESCENDING)])
+    db[config.COL_LISTING].create_index(
+        [("community", 1), ("capture_day", 1)])
 
 
 def save(snap, districts, projects):
@@ -53,3 +56,24 @@ def save(snap, districts, projects):
             docs.append(row)
         db[config.COL_PROJECT].insert_many(docs)
     return snap["capture_hour"]
+
+
+def save_listings(rows, community):
+    """保存一个小区的挂牌快照：每天一次，按 (小区,日期) 幂等替换。"""
+    from datetime import datetime
+    db = get_db()
+    ensure_indexes()
+    if not rows:
+        return 0
+    ts = datetime.now()
+    day = ts.strftime("%Y-%m-%d")
+    docs = []
+    for r in rows:
+        row = dict(r)
+        row["captured_at"] = ts
+        row["capture_day"] = day
+        docs.append(row)
+    # 先删该小区当天旧数据，再插入（重跑不重复）
+    db[config.COL_LISTING].delete_many({"community": community, "capture_day": day})
+    db[config.COL_LISTING].insert_many(docs)
+    return len(docs)
