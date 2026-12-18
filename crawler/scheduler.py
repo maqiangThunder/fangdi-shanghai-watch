@@ -37,7 +37,7 @@ def setup_log():
 log = None
 
 
-def run_market(retries=2):
+def run_market(retries=5):
     """抓三块市场数据。失败自动重试（代理抖动/瑞数临时拦截兜底）。"""
     for attempt in range(retries + 1):
         log.info("=== 市场数据抓取开始 (第%d次) ===", attempt + 1)
@@ -61,11 +61,11 @@ def run_market(retries=2):
 
 
 def run_community():
-    """抓所有关注小区的挂牌。失败重试1次（代理抖动兜底）。"""
+    """抓所有关注小区的挂牌。失败重试至5次（代理抖动兜底）。"""
     log.info("=== 小区挂牌抓取开始 ===")
     for district, region, name in config.COMMUNITIES:
         ok = False
-        for attempt in range(2):
+        for attempt in range(5):
             try:
                 rows, meta = fetch_community(district, region, name)
                 if not rows:
@@ -78,11 +78,11 @@ def run_community():
                 ok = True
                 break
             except Exception as e:
-                log.warning("小区[%s] 抓取失败(第%d次): %s", name, attempt + 1, str(e)[:150])
-                if attempt == 0:
+                log.warning("小区[%s] 抓取失败(第%d/5次): %s", name, attempt + 1, str(e)[:150])
+                if attempt < 4:
                     time.sleep(90)  # 换代理重试
         if not ok:
-            log.error("小区[%s] 抓取失败(已重试1次)，本次跳过", name)
+            log.error("小区[%s] 抓取失败(已重试5次)，本次跳过", name)
         time.sleep(5)  # 小区之间间隔，降低风控
 
 

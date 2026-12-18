@@ -100,7 +100,8 @@ const axis={x:{ticks:{color:'#6b7f99'},grid:{color:'#eef2f7'}},y:{ticks:{color:'
 let _commState={comm:null,gran:'day'};
 async function initCommunity(){
   const comms=await get('/api/communities')||[];
-  const trend=await get('/api/community-trend')||{};   // {小区:[{day,avg_price_wan}]}
+  const trend=await get('/api/community-trend')||{};
+  _commState.trend=trend;   // {小区:[{day,avg_price_wan}]}
   let html='<div class="sec" style="margin-top:0">关注小区</div><div>';
   if(!comms.length) html+='<span class="empty">暂无小区数据</span>';
   comms.forEach(c=>html+=`<span class="chip" data-comm="${c.community}">${c.community} · ${c.count}套</span>`);
@@ -172,43 +173,57 @@ function renderCommTrend(all,comm){
   if(lg) lg.innerHTML=`<span style="display:inline-block;width:10px;height:10px;background:${col};border-radius:2px;margin-right:5px"></span>${PERIOD_LBL[period]} · 挂牌均价(元/㎡)`;
 }
 
+let _listState={comm:null,date:'',keyword:'',sortKey:'price_wan',sortDir:-1};
 async function loadListings(comm){
+  _listState.comm=comm;
   const card=document.getElementById('commCard');
   card.innerHTML='<div class="loading">加载中…</div>';
   const dates=await get('/api/listing-dates?community='+encodeURIComponent(comm))||[];
-  const render=async(date)=>{
+  if(!_listState.date || !dates.includes(_listState.date)) _listState.date=dates[0]||'';
+  const render=async(focusSearch)=>{
+    const date=_listState.date;
     const url='/api/listings?community='+encodeURIComponent(comm)+(date?'&date='+date:'');
-    let rows=await get(url)||[];
-    // 按核验时间维度过滤（默认近一月）
-    if(rows.length && _commPeriod!=='all'){
-      const now=new Date();
-      const days=_commPeriod==='week'?7:30;
-      const cut=new Date(now.getTime()-days*86400000);
-      rows=rows.filter(r=>{
-        if(!r.inspect_date) return false;
-        const d=new Date(r.inspect_date);
-        return d>=cut && d<=now;
-      });
-    }
-    if(!rows.length){card.innerHTML='<div class="empty">'+(date?date+' 无挂牌数据':'该核验时间范围内暂无挂牌')+'</div>';return;}
-    const priced=rows.filter(r=>r.price_wan!=null);
-    // 单价(元/㎡)现算，兼容旧数据无 unit_price 字段
-    const unitVals=priced.filter(r=>r.building_area>0).map(r=>r.unit_price||(r.price_wan*10000/r.building_area));
-    const avgUnit=unitVals.length?unitVals.reduce((a,b)=>a+b,0)/unitVals.length:null;
+    const all=await get(url)||[];   // 全部挂牌，不按核验时间过滤
+    if(!all.length){card.innerHTML='<div class="empty">'+(date?date+' 无挂牌数据':'暂无挂牌数据')+'</div>';return;}
+    const priced=all.filter(r=>r.price_wan!=null);
+    // 稳健均价：用后端算好的维度值（和主卡一致），不再前端简单平均
+    const trend=(_commState.trend||{})[comm]||[];
+    const latest=trend[trend.length-1]||{};
+    const pk=PERIOD_KEY[_commPeriod];
+    const avg=latest[pk]!=null?latest[pk]:latest.avg_price_per_sqm;
+    // 过滤：房屋坐落模糊
+    const kw=_listState.keyword.trim();
+    let rows=kw?all.filter(r=>(r.location||r.house_number||'').includes(kw)):all.slice();
+    // 排序
+    const key=_listState.sortKey, dir=_listState.sortDir;
+    rows.sort((a,b)=>{
+      let av=a[key], bv=b[key];
+      av=(av==null?'':av); bv=(bv==null?'':bv);
+      if(typeof av==='number'&&typeof bv==='number') return (av-bv)*dir;
+      return String(av).localeCompare(String(bv),'zh-CN')*dir;
+    });
     const sel=dates.length?`<label style="color:var(--sub);font-size:13px">查看日期：
       <select id="dateSel" style="padding:5px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px">
       ${dates.map(d=>`<option value="${d}" ${d===date?'selected':''}>${d}${d===dates[0]?'（最新）':''}</option>`).join('')}
       </select></label>`:'';
+    const search=`<input id="locSearch" placeholder="搜索房屋坐落…" value="${_listState.keyword.replace(/"/g,'&quot;')}"
+      style="padding:6px 12px;border:1px solid var(--line);border-radius:7px;font-size:13px;width:180px">`;
+    const arrow=k=>_listState.sortKey===k?(_listState.sortDir<0?' ↓':' ↑'):'';
     let h=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
-      ${sel}<span style="color:var(--sub);font-size:12px">抓取时间 ${rows[0].captured_at||''}</span></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${sel}${search}</div>
+      <span style="color:var(--sub);font-size:12px">抓取 ${all[0].captured_at||''}</span></div>
       <div class="kpi-row">
-      <div class="kpi"><div class="k">挂牌总数</div><div class="v">${rows.length} 套</div></div>
+      <div class="kpi"><div class="k">挂牌总数</div><div class="v">${all.length} 套</div></div>
       <div class="kpi"><div class="k">有价格</div><div class="v">${priced.length} 套</div></div>
-      <div class="kpi"><div class="k">均价(元/㎡)</div><div class="v" style="color:var(--up)">${avgUnit!=null?avgUnit.toFixed(0):'--'}</div></div>
+      <div class="kpi"><div class="k">均价(${PERIOD_LBL[_commPeriod]})</div><div class="v" style="color:var(--up)">${avg!=null?Number(avg).toFixed(0):'--'} 元/㎡</div></div>
     </div><div style="overflow-x:auto"><table>
-      <thead><tr><th>房屋坐落</th><th>房型</th><th>面积(㎡)</th><th>朝向</th><th>楼层</th><th>挂牌价(万)</th><th>核验时间</th><th>经纪机构</th></tr></thead><tbody>`;
+      <thead><tr>
+        <th>房屋坐落</th><th>房型</th><th>面积(㎡)</th><th>朝向</th><th>楼层</th>
+        <th class="sortable" data-k="price_wan" style="cursor:pointer;user-select:none">挂牌价(万)${arrow('price_wan')}</th>
+        <th class="sortable" data-k="inspect_date" style="cursor:pointer;user-select:none">核验时间${arrow('inspect_date')}</th>
+        <th>经纪机构</th></tr></thead><tbody>`;
+    if(!rows.length) h+=`<tr><td colspan="8" class="empty">没有匹配的挂牌</td></tr>`;
     rows.forEach(r=>{
-      // 多个挂牌机构：每家一行(机构名+电话)，过滤掉表头脏数据
       const ags=(r.agencies||[]).filter(a=>a.agency && !/核验编号|经纪机构名称/.test(a.agency));
       const ag=ags.length?ags.map(a=>`${a.agency}${a.phone?' ('+a.phone+')':''}`).join('<br>'):'--';
       const unit=r.price_wan&&r.building_area?`<span style="font-size:11px;color:var(--sub)"> ${(r.price_wan*10000/r.building_area).toFixed(0)}元/㎡</span>`:'';
@@ -218,10 +233,22 @@ async function loadListings(comm){
     });
     h+='</tbody></table></div>';
     card.innerHTML=h;
+    // 事件绑定
     const ds=document.getElementById('dateSel');
-    if(ds)ds.onchange=()=>render(ds.value);
+    if(ds)ds.onchange=()=>{_listState.date=ds.value;render();};
+    const si=document.getElementById('locSearch');
+    if(si){
+      if(focusSearch){si.focus();si.setSelectionRange(si.value.length,si.value.length);}
+      let t;si.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{_listState.keyword=si.value;render(true);},300);};
+    }
+    card.querySelectorAll('th.sortable').forEach(th=>th.onclick=()=>{
+      const k=th.dataset.k;
+      if(_listState.sortKey===k) _listState.sortDir*=-1;
+      else {_listState.sortKey=k;_listState.sortDir=-1;}
+      render();
+    });
   };
-  await render(dates[0]||'');
+  await render();
 }
 
 /* ---------- 市场概览（含成交趋势） ---------- */
