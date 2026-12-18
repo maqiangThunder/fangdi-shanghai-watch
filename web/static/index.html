@@ -218,18 +218,19 @@ async function loadListings(comm){
       <div class="kpi"><div class="k">均价(${PERIOD_LBL[_commPeriod]})</div><div class="v" style="color:var(--up)">${avg!=null?Number(avg).toFixed(0):'--'} 元/㎡</div></div>
     </div><div style="overflow-x:auto"><table>
       <thead><tr>
-        <th>房屋坐落</th><th>房型</th><th>面积(㎡)</th><th>朝向</th><th>楼层</th>
+        <th>房屋坐落</th><th>房型</th><th>面积(㎡)</th><th>朝向</th><th>总楼层</th>
         <th class="sortable" data-k="price_wan" style="cursor:pointer;user-select:none">挂牌价(万)${arrow('price_wan')}</th>
         <th class="sortable" data-k="inspect_date" style="cursor:pointer;user-select:none">核验时间${arrow('inspect_date')}</th>
-        <th>经纪机构</th></tr></thead><tbody>`;
-    if(!rows.length) h+=`<tr><td colspan="8" class="empty">没有匹配的挂牌</td></tr>`;
+        <th>抓取时间</th><th>经纪机构</th></tr></thead><tbody>`;
+    if(!rows.length) h+=`<tr><td colspan="9" class="empty">没有匹配的挂牌</td></tr>`;
     rows.forEach(r=>{
       const ags=(r.agencies||[]).filter(a=>a.agency && !/核验编号|经纪机构名称/.test(a.agency));
       const ag=ags.length?ags.map(a=>`${a.agency}${a.phone?' ('+a.phone+')':''}`).join('<br>'):'--';
       const unit=r.price_wan&&r.building_area?`<span style="font-size:11px;color:var(--sub)"> ${(r.price_wan*10000/r.building_area).toFixed(0)}元/㎡</span>`:'';
+      const cap=String(r.captured_at||'').replace(/^\d{4}-/,'').slice(0,11);  // 月-日 时:分
       h+=`<tr><td>${r.location||r.house_number||''}</td><td>${r.house_type||''}</td><td>${r.building_area||r.area||''}</td>
         <td>${r.orientation||''}</td><td>${r.total_floor||''}</td><td class="price">${r.price_wan!=null?fmt(r.price_wan):'--'}${unit}</td>
-        <td>${r.inspect_date||''}</td><td class="agency">${ag}</td></tr>`;
+        <td>${r.inspect_date||''}</td><td style="font-size:12px;color:var(--sub)">${cap}</td><td class="agency">${ag}</td></tr>`;
     });
     h+='</tbody></table></div>';
     card.innerHTML=h;
