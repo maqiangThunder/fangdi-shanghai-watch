@@ -94,8 +94,14 @@ def save_community_stat(meta, community):
         "community": community,
         "capture_day": day,
         "captured_at": datetime.now(),
-        "avg_price_per_sqm": meta.get("avg_price_per_sqm"),   # 元/㎡（主口径）
-        "avg_price_wan": avg,                                  # 兼容旧字段
+        "avg_all": meta.get("avg_all"),        # 全部核验时间 元/㎡
+        "avg_month": meta.get("avg_month"),    # 最近一个月核验 元/㎡
+        "avg_week": meta.get("avg_week"),      # 最近一周核验 元/㎡
+        "count_all": meta.get("count_all", 0),
+        "count_month": meta.get("count_month", 0),
+        "count_week": meta.get("count_week", 0),
+        "avg_price_per_sqm": meta.get("avg_price_per_sqm"),   # 兼容旧字段
+        "avg_price_wan": avg,
         "listing_count": meta.get("record_count", 0),
         "priced_count": meta.get("priced_count", 0),
     }

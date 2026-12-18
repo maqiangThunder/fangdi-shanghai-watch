@@ -104,14 +104,19 @@ async function initCommunity(){
   if(!comms.length) html+='<span class="empty">暂无小区数据</span>';
   comms.forEach(c=>html+=`<span class="chip" data-comm="${c.community}">${c.community} · ${c.count}套</span>`);
   html+='</div>';
-  // 均价趋势大卡
+  // 均价趋势大卡：3个核验时间维度，默认近一月
   html+=`<div class="sec">挂牌均价趋势</div>
     <div class="card">
-      <div class="card h3" style="border:0;padding:0;box-shadow:none;margin-bottom:14px">
-        <div class="stat-hero"><span class="num" id="avgNow">--</span><span class="lbl">元/㎡ 平均挂牌价 · <span id="avgComm">--</span></span></div>
-        <div class="seg"><button class="on" data-gran="day">按天</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+        <div class="stat-hero"><span class="num" id="avgNow">--</span><span class="lbl">元/㎡ · <span id="avgComm">--</span> · <span id="avgPeriodLbl">近一月核验</span></span></div>
+        <div class="seg" id="periodSeg">
+          <button data-period="all">全部核验</button>
+          <button data-period="month" class="on">近一月核验</button>
+          <button data-period="week">近一周核验</button>
+        </div>
       </div>
       <div class="chartbox" style="height:320px"><canvas id="commTrend"></canvas></div>
+      <div style="text-align:center;color:var(--sub);font-size:12px;margin-top:8px" id="commLegend">— 挂牌均价(元/㎡)</div>
     </div>`;
   // 明细
   html+=`<div class="sec">挂牌明细</div><div class="card" id="commCard"><div class="empty">请选择小区</div></div>`;
@@ -123,14 +128,27 @@ async function initCommunity(){
     renderCommTrend(trend,chip.dataset.comm);
     loadListings(chip.dataset.comm);
   });
+  // 核验时间维度切换
+  document.querySelectorAll('#periodSeg button').forEach(btn=>btn.onclick=()=>{
+    document.querySelectorAll('#periodSeg button').forEach(x=>x.classList.remove('on'));
+    btn.classList.add('on'); _commPeriod=btn.dataset.period;
+    const c=_commState.comm||comms[0]?.community;
+    renderCommTrend(trend,c);
+    loadListings(c);   // 明细也按核验维度过滤
+  });
   if(comms.length) chips[0].click(); else {document.getElementById('commTrend').parentElement.innerHTML='<div class="empty">等待每日22点抓取后显示趋势</div>';}
 }
 
+let _commPeriod='month';  // 默认近一月核验
+const PERIOD_KEY={all:'avg_all',month:'avg_month',week:'avg_week'};
+const PERIOD_LBL={all:'全部核验',month:'近一月核验',week:'近一周核验'};
 function renderCommTrend(all,comm){
-  const series=(all[comm]||[]).slice(-60);
+  const period=_commPeriod, key=PERIOD_KEY[period];
   document.getElementById('avgComm').textContent=comm||'';
+  document.getElementById('avgPeriodLbl').textContent=PERIOD_LBL[period];
+  const series=(all[comm]||[]).slice(-60).map(s=>({day:s.day, v:s[key]!=null?s[key]:s.avg_price_per_sqm}));
   if(series.length){
-    const last=series[series.length-1].avg_price_per_sqm;
+    const last=series[series.length-1].v;
     document.getElementById('avgNow').textContent=last!=null?Number(last).toFixed(0):'--';
   }
   if(typeof Chart==='undefined'||!series.length){
@@ -138,15 +156,19 @@ function renderCommTrend(all,comm){
     if(el) el.parentElement.innerHTML='<div class="empty">均价数据积累中（每天一条，运行数天后显示趋势）</div>';
     return;
   }
+  const colors={all:'#1e6fd9',month:'#e53935',week:'#8b5cf6'};
+  const col=colors[period];
   draw('commTrend',{type:'line',
     data:{labels:series.map(s=>s.day),datasets:[{
-      label:comm+' 挂牌均价(元/㎡)',data:series.map(s=>s.avg_price_per_sqm),
-      borderColor:'#e53935',backgroundColor:'rgba(229,57,53,.08)',fill:true,
+      label:PERIOD_LBL[period]+' 均价',data:series.map(s=>s.v),
+      borderColor:col,backgroundColor:col+'14',fill:true,
       tension:.3,pointRadius:series.length<=2?6:3,pointHoverRadius:7}]},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-      plugins:{legend:{labels:{color:'#6b7f99'}},tooltip:{callbacks:{label:c=>' 均价 '+c.parsed.y+' 元/㎡'}}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' 均价 '+c.parsed.y+' 元/㎡'}}},
       scales:{x:{ticks:{color:'#6b7f99'},grid:{color:'#eef2f7'}},
               y:{ticks:{color:'#6b7f99',callback:v=>v+'元'},grid:{color:'#eef2f7'}}}}});
+  const lg=document.getElementById('commLegend');
+  if(lg) lg.innerHTML=`<span style="display:inline-block;width:10px;height:10px;background:${col};border-radius:2px;margin-right:5px"></span>${PERIOD_LBL[period]} · 挂牌均价(元/㎡)`;
 }
 
 async function loadListings(comm){
@@ -155,8 +177,19 @@ async function loadListings(comm){
   const dates=await get('/api/listing-dates?community='+encodeURIComponent(comm))||[];
   const render=async(date)=>{
     const url='/api/listings?community='+encodeURIComponent(comm)+(date?'&date='+date:'');
-    const rows=await get(url)||[];
-    if(!rows.length){card.innerHTML='<div class="empty">'+(date?date+' 无挂牌数据':'该小区暂无挂牌数据')+'</div>';return;}
+    let rows=await get(url)||[];
+    // 按核验时间维度过滤（默认近一月）
+    if(rows.length && _commPeriod!=='all'){
+      const now=new Date();
+      const days=_commPeriod==='week'?7:30;
+      const cut=new Date(now.getTime()-days*86400000);
+      rows=rows.filter(r=>{
+        if(!r.inspect_date) return false;
+        const d=new Date(r.inspect_date);
+        return d>=cut && d<=now;
+      });
+    }
+    if(!rows.length){card.innerHTML='<div class="empty">'+(date?date+' 无挂牌数据':'该核验时间范围内暂无挂牌')+'</div>';return;}
     const priced=rows.filter(r=>r.price_wan!=null);
     // 单价(元/㎡)现算，兼容旧数据无 unit_price 字段
     const unitVals=priced.filter(r=>r.building_area>0).map(r=>r.unit_price||(r.price_wan*10000/r.building_area));
@@ -174,7 +207,9 @@ async function loadListings(comm){
     </div><div style="overflow-x:auto"><table>
       <thead><tr><th>房屋坐落</th><th>房型</th><th>面积(㎡)</th><th>朝向</th><th>楼层</th><th>挂牌价(万)</th><th>核验时间</th><th>经纪机构</th></tr></thead><tbody>`;
     rows.forEach(r=>{
-      const ag=(r.agencies||[]).map(a=>a.agency).join('、');
+      // 多个挂牌机构：每家一行(机构名+电话)，过滤掉表头脏数据
+      const ags=(r.agencies||[]).filter(a=>a.agency && !/核验编号|经纪机构名称/.test(a.agency));
+      const ag=ags.length?ags.map(a=>`${a.agency}${a.phone?' ('+a.phone+')':''}`).join('<br>'):'--';
       const unit=r.price_wan&&r.building_area?`<span style="font-size:11px;color:var(--sub)"> ${(r.price_wan*10000/r.building_area).toFixed(0)}元/㎡</span>`:'';
       h+=`<tr><td>${r.location||r.house_number||''}</td><td>${r.house_type||''}</td><td>${r.building_area||r.area||''}</td>
         <td>${r.orientation||''}</td><td>${r.total_floor||''}</td><td class="price">${r.price_wan!=null?fmt(r.price_wan):'--'}${unit}</td>
@@ -229,7 +264,7 @@ async function initOverview(){
   const pr=hs.length<=2?5:2;  // 数据少时放大点，单点也可见
   if(typeof Chart!=='undefined'&&hs.length){
     const opt={responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-      plugins:{legend:{labels:{color:'#6b7f99'}}},scales:axis};
+      plugins:{legend:{position:'bottom',align:'center',labels:{color:'#6b7f99',boxWidth:14,boxHeight:10,padding:14,font:{size:11}}}},scales:axis};
     draw('chartSec',{type:'line',data:{labels,datasets:[
       {label:'二手房成交(套)',data:hs.map(h=>h.yesterday?.yesterday_secondhand_sets),borderColor:'#e53935',backgroundColor:'rgba(229,57,53,.08)',fill:true,tension:.3,pointRadius:pr}
     ]},options:opt});

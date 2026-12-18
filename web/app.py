@@ -220,8 +220,11 @@ def api_community_trend():
     if community:
         return jsonify([{
             "day": d["capture_day"],
+            "avg_all": d.get("avg_all"), "avg_month": d.get("avg_month"),
+            "avg_week": d.get("avg_week"),
+            "count_all": d.get("count_all", 0), "count_month": d.get("count_month", 0),
+            "count_week": d.get("count_week", 0),
             "avg_price_per_sqm": d.get("avg_price_per_sqm"),
-            "avg_price_wan": d.get("avg_price_wan"),
             "priced_count": d.get("priced_count", 0),
         } for d in docs])
     # 全部：按小区分组
@@ -229,6 +232,8 @@ def api_community_trend():
     for d in docs:
         out.setdefault(d["community"], []).append({
             "day": d["capture_day"],
+            "avg_all": d.get("avg_all"), "avg_month": d.get("avg_month"),
+            "avg_week": d.get("avg_week"),
             "avg_price_per_sqm": d.get("avg_price_per_sqm"),
         })
     return jsonify(out)

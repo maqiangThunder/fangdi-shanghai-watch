@@ -7,7 +7,9 @@ SITE_HOME = "https://www.fangdi.com.cn/index.html"
 SITE_TRADE = "https://www.fangdi.com.cn/trade/trade.html"
 SITE_OLDHOUSE = "https://www.fangdi.com.cn/old_house/old_house.html"
 
-# 公司代理（ngbxud2 squid，白名单出口）；留空则直连
+# 代理模式：qg=公司代理池青果(会话IP稳定,推荐) / squid=ngbxud2 squid / none=直连
+PROXY_MODE = os.environ.get("FANGDI_PROXY_MODE", "qg").strip().lower()
+# squid 兜底（ngbxud2 出口白名单）
 PROXY_URL = os.environ.get("FANGDI_PROXY", "http://116.62.142.232:10086").strip()
 
 # MongoDB

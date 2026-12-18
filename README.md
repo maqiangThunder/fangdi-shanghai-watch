@@ -8,7 +8,7 @@
 
 网站有**瑞数动态反爬**（首页返回 412 + 动态 JS 质询），普通 requests 拿不到数据。**破解方法**：瑞数 hook 了 `fetch`/`XMLHttpRequest`，页面内 JS 发请求会自动带上 token。所以只需打开**一个页面**过瑞数，之后在页面上下文里用 `page.evaluate(() => fetch(...))` 直接调接口即可——这就是"接口直调"，147 条详情从 15 分钟降到 30 秒。二手房查询额外有**图形验证码**，用 `ddddocr` 本地 OCR（校验失败自动刷新重试）。
 
-> ⚠️ 风控：短时间频繁请求会触发瑞数临时封禁（页面返回 400）。抓取已内置批间限速（每批20个、批间1s、单条150ms+失败重试）。若被封，等几十分钟自动恢复。
+> ⚠️ 风控：短时间频繁请求会触发瑞数临时封禁（页面返回 400）。**代理用公司代理池**（`crawler/proxy.py`）：默认青果 `spider_9C_alone`（隧道代理，每个新 Session 换一个干净住宅 IP，会话内稳定），每次抓取取新 IP，大幅降低被封。也可 `FANGDI_PROXY_MODE=squid` 切回 ngbxud2 squid，或 `none` 直连。青果代理下 147 条价格覆盖率从 18 条提升到 75 条。已内置批间限速（每批20个、批间1s、单条150ms+失败重试）。
 
 | 数据块 | 接口 | 频率 |
 |---|---|---|
@@ -20,7 +20,13 @@
 
 > 昨日成交必须用 `getSHYesterdaySell`（sellcount/sellsumarea），`getHouseReview` 是另一口径（曾误用导致 1651 的错误）。
 
-挂牌列表字段：房屋坐落 / 房型 / 朝向 / 总楼层 / 面积(㎡) + **挂牌价(万元)/单价/经纪机构**。价格链路：`selectOldHouseInfo(salebrandid)`→`oldhouseid`→`selectNewOldHouse(oldhouseid)`→price，均在页面内 fetch 直调。算出小区**平均挂牌价**存入 `community_stats`，前端画均价趋势图。明细支持按日期查询（`/api/listings?community=&date=`），前端日期下拉可选任意一天。
+挂牌列表字段：房屋坐落 / 房型 / 朝向 / 总楼层 / 面积(㎡) + **挂牌价(万元)/单价(元/㎡)/经纪机构**。价格链路：`selectOldHouseInfo(salebrandid)`→`oldhouseid`→`selectNewOldHouse(oldhouseid)`→price，均在页面内 fetch 直调。
+
+**均价三维度**（元/㎡，按核验时间）：全部核验 / 最近一月 / 最近一周，前端默认"近一月"（只看全量太不准）。每天三个维度均价都存入 `community_stats`，前端画均价趋势图并可切换维度。
+
+**多挂牌机构**：一套房可能被多家公司挂牌，`selectNewOldHouse` 的 htmlView 表格含多行，全部解析存 `agencies[]`（核验编号/机构名/电话），前端每家一行展示。（已过滤表头脏数据）
+
+明细支持按日期查询（`/api/listings?community=&date=`），前端日期下拉可选任意一天。
 
 ## 架构（两个独立 systemd 服务）
 
@@ -83,7 +89,9 @@ mongosh fangdi_watch --eval 'db.listings.find().sort({captured_at:-1}).limit(5)'
 
 | 变量 | 默认值 |
 |---|---|
-| `FANGDI_PROXY` | `http://116.62.142.232:10086` |
+| `FANGDI_PROXY_MODE` | `qg`（青果代理池）/ `squid` / `none` |
+| `FANGDI_PROXY_CODE` | `spider_9C_alone`（青果）/ `spider_9C`（多贝云） |
+| `FANGDI_PROXY` | `http://116.62.142.232:10086`（squid 模式兜底） |
 | `FANGDI_MONGO_URI` | `mongodb://127.0.0.1:27017` |
 | `FANGDI_MONGO_DB` | `fangdi_watch` |
 | `FANGDI_CHROME_PATH` | `/opt/ai02/chrome/chrome-linux64/chrome` |

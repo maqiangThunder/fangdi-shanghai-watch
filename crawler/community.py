@@ -16,6 +16,7 @@ import html
 import json
 import time
 import logging
+from datetime import datetime, timedelta
 
 import ddddocr
 from playwright.sync_api import sync_playwright
@@ -72,9 +73,13 @@ def parse_agency_html(html_view):
         tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
         if len(tds) < 4:
             continue
+        first = _clean_cell(tds[0])
+        # 跳过表头行（核验编号/发布人...）及无查看链接的行
+        if first in ("核验编号", "") or not re.search(r"id=(\d+)", tds[-1]):
+            continue
         m = re.search(r"id=(\d+)", tds[-1])
         out.append({
-            "verify_no": _clean_cell(tds[0]),
+            "verify_no": first,
             "agency": _clean_cell(tds[1]),
             "phone": _clean_cell(tds[2]),
             "applyinspectid": m.group(1) if m else None,
@@ -124,7 +129,13 @@ async (ids) => {
 
 def fetch_community(district, region, block_name, max_pages=30, with_price=True):
     """抓一个小区的全部挂牌（含价格）。返回 (listings, meta)。"""
-    proxy_cfg = {"server": config.PROXY_URL} if config.PROXY_URL else None
+    from . import proxy as proxymod
+    if config.PROXY_MODE == "qg":
+        proxy_cfg = proxymod.proxy_config()
+    elif config.PROXY_MODE == "squid":
+        proxy_cfg = {"server": config.PROXY_URL} if config.PROXY_URL else None
+    else:
+        proxy_cfg = None
     ocr = _get_ocr()
 
     with sync_playwright() as p:
@@ -243,10 +254,39 @@ def fetch_community(district, region, block_name, max_pages=30, with_price=True)
     for row in all_rows:
         row["community"] = block_name
         row["district_code"] = district
-    # 均价口径：每㎡单价(元/㎡)的平均，而不是总价平均
-    avg_unit = round(sum(unit_prices) / len(unit_prices), 0) if unit_prices else None
-    meta["avg_price_per_sqm"] = avg_unit       # 主口径：元/㎡
-    meta["avg_price_wan"] = round(sum(prices) / len(prices), 2) if prices else None  # 兼容旧字段
+
+    def _avg_of(items):
+        vals = [r["unit_price"] for r in items if r.get("unit_price")]
+        return round(sum(vals) / len(vals), 0) if vals else None
+
+    # 三个维度均价（元/㎡），按核验时间过滤
+    today = datetime.now().date()
+    cutoff_month = today - timedelta(days=30)
+    cutoff_week = today - timedelta(days=7)
+
+    def _in_range(r, cutoff):
+        ds = r.get("inspect_date")
+        if not ds:
+            return False
+        try:
+            d = datetime.strptime(str(ds)[:10], "%Y-%m-%d").date()
+            return cutoff <= d <= today
+        except ValueError:
+            return False
+
+    priced_rows = [r for r in all_rows if r.get("price_wan")]
+    month_rows = [r for r in priced_rows if _in_range(r, cutoff_month)]
+    week_rows = [r for r in priced_rows if _in_range(r, cutoff_week)]
+
+    meta["avg_price_per_sqm"] = _avg_of(priced_rows)      # 全部（兼容旧字段）
+    meta["avg_all"] = _avg_of(priced_rows)
+    meta["avg_month"] = _avg_of(month_rows)               # 最近一个月核验
+    meta["avg_week"] = _avg_of(week_rows)                 # 最近一周核验
+    meta["count_all"] = len(priced_rows)
+    meta["count_month"] = len(month_rows)
+    meta["count_week"] = len(week_rows)
+    meta["avg_price_wan"] = round(sum(prices) / len(prices), 2) if prices else None
     meta["priced_count"] = len(prices)
-    log.info("小区 %s 均价 %s 元/㎡ (有效价格 %d 条)", block_name, avg_unit, len(prices))
+    log.info("小区 %s 均价 全部=%s 月=%s 周=%s 元/㎡ (有效%d条)",
+             block_name, meta["avg_all"], meta["avg_month"], meta["avg_week"], len(prices))
     return all_rows, meta

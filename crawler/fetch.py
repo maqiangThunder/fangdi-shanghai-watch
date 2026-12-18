@@ -24,8 +24,15 @@ def _capture(page, name, store):
 
 def fetch_all(proxy=None):
     """打开首页与交易统计页，返回抓到的原始 JSON dict。"""
-    proxy = proxy if proxy is not None else config.PROXY_URL
-    proxy_cfg = {"server": proxy} if proxy else None
+    from . import proxy as proxymod
+    if proxy is not None:
+        proxy_cfg = {"server": proxy} if proxy else None
+    elif config.PROXY_MODE == "qg":
+        proxy_cfg = proxymod.proxy_config()   # 青果新会话=新IP
+    elif config.PROXY_MODE == "squid":
+        proxy_cfg = {"server": config.PROXY_URL} if config.PROXY_URL else None
+    else:
+        proxy_cfg = None
     result = {}
     with sync_playwright() as p:
         kw = dict(
