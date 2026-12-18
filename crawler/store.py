@@ -85,7 +85,7 @@ def save_community_stat(meta, community):
     """保存小区当日均价快照（按 小区+日期 幂等），供均价趋势图。"""
     from datetime import datetime
     avg = meta.get("avg_price_wan")
-    if not avg:
+    if not meta.get("avg_price_per_sqm") and not avg:
         return False
     db = get_db()
     ensure_indexes()
@@ -94,7 +94,8 @@ def save_community_stat(meta, community):
         "community": community,
         "capture_day": day,
         "captured_at": datetime.now(),
-        "avg_price_wan": avg,
+        "avg_price_per_sqm": meta.get("avg_price_per_sqm"),   # 元/㎡（主口径）
+        "avg_price_wan": avg,                                  # 兼容旧字段
         "listing_count": meta.get("record_count", 0),
         "priced_count": meta.get("priced_count", 0),
     }

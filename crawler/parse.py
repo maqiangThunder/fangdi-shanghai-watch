@@ -104,8 +104,10 @@ def normalize(raw):
             "secondhand_area": _num(city.get("z_listedarea")),
             "today_sign_sets": _num(idx.get("todaySign_ts")),
             "today_sign_area": _num(idx.get("todaySign_area")),
-            "today_deal_sets": today_deal_sets,   # 一手房今日成交(各区汇总)
-            "today_deal_area": today_deal_area,
+            # 一手房成交用官网"今日签约"全市口径(todaySign_ts)，
+            # 不再用 getHosueBargain 各区表格汇总(仅6区,口径不一致)
+            "today_deal_sets": _num(idx.get("todaySign_ts")),
+            "today_deal_area": _num(idx.get("todaySign_area")),
         },
         "yesterday": yesterday,
         "bargain_by_district": bargain_rows,

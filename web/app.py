@@ -220,6 +220,7 @@ def api_community_trend():
     if community:
         return jsonify([{
             "day": d["capture_day"],
+            "avg_price_per_sqm": d.get("avg_price_per_sqm"),
             "avg_price_wan": d.get("avg_price_wan"),
             "priced_count": d.get("priced_count", 0),
         } for d in docs])
@@ -227,7 +228,8 @@ def api_community_trend():
     out = {}
     for d in docs:
         out.setdefault(d["community"], []).append({
-            "day": d["capture_day"], "avg_price_wan": d.get("avg_price_wan"),
+            "day": d["capture_day"],
+            "avg_price_per_sqm": d.get("avg_price_per_sqm"),
         })
     return jsonify(out)
 

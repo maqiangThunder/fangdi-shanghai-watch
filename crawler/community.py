@@ -202,7 +202,8 @@ def fetch_community(district, region, block_name, max_pages=30, with_price=True)
             all_rows.extend(r)
 
         # 接口直调批量抓详情价格（在同一页面上下文，瑞数自动签名）
-        prices = []
+        prices = []       # 总价(万元)，兼容旧字段
+        unit_prices = []  # 单价(元/㎡)，马工要的均价口径
         if with_price:
             ids = [r["detail_id"] for r in all_rows if r.get("detail_id")]
             # 分批，每批30个，避免单次 evaluate 太久
@@ -219,8 +220,11 @@ def fetch_community(district, region, block_name, max_pages=30, with_price=True)
                 d = details.get(row.get("detail_id"))
                 if d and d.get("price") is not None:
                     pw = float(d.get("price") or 0)
+                    area = float(d.get("buildingarea") or 0)
+                    unit = round(pw * 10000 / area, 2) if area > 0 else None
                     row.update({
                         "price_wan": pw,
+                        "unit_price": unit,          # 元/㎡
                         "building_area": d.get("buildingarea"),
                         "usage": d.get("usage"),
                         "decoration": d.get("decorate"),
@@ -232,13 +236,17 @@ def fetch_community(district, region, block_name, max_pages=30, with_price=True)
                         "agencies": parse_agency_html(d.get("htmlView", "")),
                     })
                     prices.append(pw)
+                    if unit is not None:
+                        unit_prices.append(unit)
         browser.close()
 
     for row in all_rows:
         row["community"] = block_name
         row["district_code"] = district
-    avg = round(sum(prices) / len(prices), 2) if prices else None
-    meta["avg_price_wan"] = avg
+    # 均价口径：每㎡单价(元/㎡)的平均，而不是总价平均
+    avg_unit = round(sum(unit_prices) / len(unit_prices), 0) if unit_prices else None
+    meta["avg_price_per_sqm"] = avg_unit       # 主口径：元/㎡
+    meta["avg_price_wan"] = round(sum(prices) / len(prices), 2) if prices else None  # 兼容旧字段
     meta["priced_count"] = len(prices)
-    log.info("小区 %s 均价 %s 万 (有效价格 %d 条)", block_name, avg, len(prices))
+    log.info("小区 %s 均价 %s 元/㎡ (有效价格 %d 条)", block_name, avg_unit, len(prices))
     return all_rows, meta
