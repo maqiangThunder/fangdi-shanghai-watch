@@ -48,10 +48,15 @@ def run_market(retries=5):
             snap, districts, projects = normalize(raw)
             if snap["stats"]["firsthand_sets"] <= 0:
                 raise RuntimeError("一手房套数为0，疑似异常")
+            # 二手房接口偶发返回空，parse 会把 sellcount 当 0 落库；
+            # 这里必须拦截并重试，否则会覆盖当天正常的昨日成交快照（12-22 23点踩坑）
+            if not snap["raw_ok"]["yesterday"] or snap["yesterday"]["yesterday_secondhand_sets"] <= 0:
+                raise RuntimeError("未拿到昨日二手房成交，疑似接口异常")
             ensure_indexes()
             hour = save(snap, districts, projects)
-            log.info("市场数据完成 %s | 一手房=%s 签约=%s",
-                     hour, snap["stats"]["firsthand_sets"], snap["stats"]["today_sign_sets"])
+            log.info("市场数据完成 %s | 一手房=%s 签约=%s 昨日二手=%s",
+                     hour, snap["stats"]["firsthand_sets"], snap["stats"]["today_sign_sets"],
+                     snap["yesterday"]["yesterday_secondhand_sets"])
             return  # 成功即退出
         except Exception as e:
             log.warning("市场数据抓取失败(第%d次): %s", attempt + 1, str(e)[:150])

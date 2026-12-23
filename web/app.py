@@ -120,9 +120,19 @@ def api_history():
 
     def pack(d):
         s = _clean(d)
+        # 二手房曲线取的是"抓到的昨日成交"，按真实成交日期(抓拍日-1天)展示
+        cap = d.get("captured_at")
+        if isinstance(cap, datetime):
+            deal_dt = cap - timedelta(days=1)
+            deal_date = deal_dt.strftime("%Y-%m-%d")
+            deal_at = deal_dt.strftime("%Y-%m-%d %H:%M:%S")
+        else:
+            deal_date = deal_at = ""
         return {
             "date": d.get("capture_date"),
             "captured_at": s.get("captured_at"),
+            "deal_date": deal_date,
+            "deal_at": deal_at,
             "stats": s.get("stats", {}),
             "yesterday": s.get("yesterday", {}),
         }
@@ -130,10 +140,20 @@ def api_history():
     if gran == "hour":
         return jsonify([pack(d) for d in docs])
 
-    # 按天：每天取最后一条
+    # 按天：每天取最后一条；若该条二手房成交抓取失败(0)，回退当天最近一次有效值
     by_day = {}
+    last_good_y = {}
     for d in docs:
-        by_day[d["capture_date"]] = d
+        day = d["capture_date"]
+        y = d.get("yesterday") or {}
+        good_y = (d.get("raw_ok", {}).get("yesterday") is not False
+                  and y.get("yesterday_secondhand_sets"))
+        if good_y:
+            last_good_y[day] = y
+        d = dict(d)
+        if not good_y and last_good_y.get(day):
+            d["yesterday"] = last_good_y[day]
+        by_day[day] = d
     return jsonify([pack(by_day[k]) for k in sorted(by_day)])
 
 

@@ -290,11 +290,13 @@ async function initOverview(){
   });
   const hs=history||[];
   const labels=hs.map(h=>_gran==='hour'?String(h.captured_at||'').slice(5,16):h.date);
+  // 二手房曲线用真实成交日(抓拍日-1天)做横轴，与一手房今日签约对齐
+  const secLabels=hs.map(h=>_gran==='hour'?String(h.deal_at||'').slice(5,16):h.deal_date);
   const pr=hs.length<=2?5:2;  // 数据少时放大点，单点也可见
   if(typeof Chart!=='undefined'&&hs.length){
     const opt={responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{position:'bottom',align:'center',labels:{color:'#6b7f99',boxWidth:14,boxHeight:10,padding:14,font:{size:11}}}},scales:axis};
-    draw('chartSec',{type:'line',data:{labels,datasets:[
+    draw('chartSec',{type:'line',data:{labels:secLabels,datasets:[
       {label:'二手房成交(套)',data:hs.map(h=>h.yesterday?.yesterday_secondhand_sets),borderColor:'#e53935',backgroundColor:'rgba(229,57,53,.08)',fill:true,tension:.3,pointRadius:pr}
     ]},options:opt});
     draw('chartFirst',{type:'line',data:{labels,datasets:[
